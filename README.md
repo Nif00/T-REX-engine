@@ -1,20 +1,24 @@
 # t-rex-engine
 
-A C++/CUDA engine and server for `.trex` quantized NemoChonk-Nano-95B-A7B models on NVIDIA GPUs.
+Run big mixture-of-experts models on an ordinary NVIDIA gaming card.
 
-It has a chat page, OpenAI, Anthropic and Responses APIs, tool calling, JSON output, image input (Windows) and optional
-speculative decoding.
+t-rex-engine is a C++/CUDA engine and server for `.trex` models. It keeps the busiest experts in VRAM and the rest in
+system RAM or on your SSD, so the model can be several times bigger than the card.
+
+Point it at a `.trex` file and you get a chat page, OpenAI, Anthropic and Responses APIs, tool calling, JSON output,
+image input (Windows, for models with vision) and optional speculative decoding.
 
 ## What it needs
 
 - An NVIDIA GeForce RTX 30, 40 or 50 series card with a current driver.
 - A CPU with AVX2 (AVX-512 is used when present).
-- The `.trex` model file, about 34 GB. An SSD is strongly recommended.
-- System RAM: see below.
+- A `.trex` model file, preferably on an SSD.
+- Enough system RAM for the model, or an SSD to make up for it: see below.
 
 ## What has been tested
 
-Everything was run on one PC: Windows 11, RTX 3060 Ti (8 GB), Ryzen 7 5700X3D, 64 GB RAM.
+Everything was run on one PC: Windows 11, RTX 3060 Ti (8 GB), Ryzen 7 5700X3D, 64 GB RAM. The sizes and speeds on this
+page were measured there with a 34 GB model, so expect yours to differ.
 
 - **Other cards.** The kernels are compiled for RTX 40 and 50 as well, but no one has run them on those cards. Small
   cards were simulated with `--vram-limit`.
@@ -29,7 +33,8 @@ Everything was run on one PC: Windows 11, RTX 3060 Ti (8 GB), Ryzen 7 5700X3D, 6
 
 ## Video memory
 
-The engine plans around the free VRAM it finds at start; there is nothing to configure.
+The engine plans around the free VRAM it finds at start; there is nothing to configure. With the test
+model it works out like this:
 
 | Free VRAM | What happens |
 |---|---|
@@ -39,9 +44,10 @@ The engine plans around the free VRAM it finds at start; there is nothing to con
 
 ## System memory
 
-The 28.5 GB of experts live outside the card.
+The experts live outside the card, in one of two places.
 
-- **Enough free RAM** (about 33 GB free, so normally a 64 GB PC): the experts are copied into locked RAM. Fastest.
+- **Enough free RAM:** the experts are copied into locked RAM. Fastest. The test model needs about 33 GB free for this,
+  so normally a 64 GB PC.
 - **Less than that**: they are read straight from the model file through a memory mapping, and the system keeps what
   fits in RAM. Tokens that need an expert not in RAM wait for the drive, so keep the model on an SSD.
   Even with everything cached this is slower than locked RAM. On the test PC, at the same VRAM, it read prompts at
@@ -94,6 +100,7 @@ The server, with a chat page on `http://127.0.0.1:8080`:
 
 - **Tools and JSON.** Tool definitions, `tool_choice` and `response_format` (`json_object` or a JSON schema) are
   supported. Forced calls and schemas restrict which tokens can be sampled.
+- **Model name.** The server reports the model under its file name, without `.trex`.
 - **Sampling.** `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `repetition_penalty`, `frequency_penalty`,
   `presence_penalty`, `logit_bias` and `stop`. The same prompt, settings and seed repeated the same reply on the test PC.
 - **Reasoning effort.** `low`, `high` or `max`. `minimal` counts as low, `medium` as high, `xhigh` as max, and `none`
@@ -116,9 +123,9 @@ and it needs `--serve`.
 
 ## Speculative decoding
 
-The model's MTP drafter guesses a few tokens ahead and the model checks them in one pass. It needs a drafter file, which
-is made once from an EXL3 quant of the model that includes the MTP weights (the `.trex` release does not), using the
-ExLlamaV3 fork and its Python:
+For models with an MTP drafter, the drafter can guess a few tokens ahead and the model checks them in one pass. It needs
+a drafter file, which is made once from an EXL3 quant of the model that includes the MTP weights, using the ExLlamaV3
+fork and its Python:
 
 ```powershell
 python tools\pack_mtp.py C:\exllamav3-trex C:\models\exl3-with-mtp C:\models\model.trexmtp
@@ -140,7 +147,7 @@ experts get.
 
 | Option | Meaning |
 |---|---|
-| `--ctx <N>` | Context length (default 16384). Each token takes about 10 KB of VRAM. |
+| `--ctx <N>` | Context length (default 16384). Each token takes about 10 KB of VRAM on the test model. |
 | `--slots <N>` | Conversations kept on the GPU side by side. |
 | `--vram-reserve <MiB>` | VRAM to leave free for other programs (default 256 up to 6 GB cards, else 384). |
 | `--vram-limit <MiB>` | Plan as if only this much VRAM were free. |

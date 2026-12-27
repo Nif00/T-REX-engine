@@ -9,7 +9,7 @@ namespace trex {
 struct ServerConfig {
     std::string host = "127.0.0.1";
     int port = 8080;
-    std::string model_id = "nemochonk-nano-95b-q25";
+    std::string model_id = "t-rex"; // name reported by the API; main sets it from the model file
     std::string cors_origin; // extra web origin allowed to call the API ("*" = any)
     std::string api_key;     // if set, /v1 requests must carry it
 };

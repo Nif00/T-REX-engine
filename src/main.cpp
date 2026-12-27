@@ -23,6 +23,14 @@
 
 using namespace trex;
 
+// The name the API reports: the model's file name without .trex, or its folder's name. UTF-8, as JSON needs.
+static std::string model_name(const std::string& model_path) {
+    std::filesystem::path p = std::filesystem::absolute(model_path).lexically_normal();
+    if (!p.has_filename()) p = p.parent_path(); // "folder/" or "."
+    const auto name = (p.extension() == ".trex" ? p.stem() : p.filename()).u8string();
+    return std::string(name.begin(), name.end());
+}
+
 static void print_usage() {
     std::printf(
         "Usage: t-rex-engine [options]\n"
@@ -271,8 +279,7 @@ int main(int argc, char** argv) {
         else if (!(t = find_trex("..")).empty()) model_dir = t;
         else if (fs::exists("non_experts.trex") || fs::exists("non_experts.ncq")) model_dir = ".";
         else if (fs::exists("../non_experts.trex") || fs::exists("../non_experts.ncq")) model_dir = "..";
-        else if (fs::exists("nemochonk_q25_v2")) model_dir = "nemochonk_q25_v2";
-        else model_dir = "nemochonk_q25";
+        else model_dir = ".";
     }
 
     if (doctor) return run_doctor(model_dir, opts.device);
@@ -333,6 +340,7 @@ int main(int argc, char** argv) {
         sc.port = port;
         sc.api_key = api_key;
         sc.cors_origin = cors_origin;
+        if (const std::string name = model_name(model_dir); !name.empty()) sc.model_id = name;
         std::vector<TrexEngine*> engines{ &engine };
         std::vector<std::unique_ptr<TrexEngine>> others;
         for (size_t i = 1; i < devices.size(); ++i) {
